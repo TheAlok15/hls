@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/rs/cors"
 )
 
 func handler(w http.ResponseWriter, r *http.Request) {
@@ -104,15 +106,27 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
-		w.Write([]byte("upload successfull"))
+	w.Write([]byte("upload successfull"))
 
 }
 
 func main() {
 
+	c := cors.New(cors.Options{
+		AllowedOrigins:   []string{"http://localhost:5500"},
+		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization"},
+		AllowCredentials: true,
+	})
+
 	http.HandleFunc("/upload", handler)
 
-	http.ListenAndServe(":3000", nil)
+	fileServer := http.FileServer(http.Dir("./storage/output"))
+
+	http.Handle("/output/", http.StripPrefix("/output/", fileServer))
+
+	handlerWithCors := c.Handler(http.DefaultServeMux)
+
+	http.ListenAndServe(":3000", handlerWithCors)
 
 }
