@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 
 	"github.com/rs/cors"
 )
@@ -110,6 +111,52 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 }
 
+func serveForm(w http.ResponseWriter, r *http.Request) {
+	http.ServeFile(w, r, "form.html")
+}
+
+func handleSubmit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Error parsing form", http.StatusBadRequest)
+		return
+	}
+
+	numStr := r.FormValue("number")
+
+	num, err := strconv.Atoi(numStr)
+	if err != nil {
+		http.Error(w, "Invalid integer value", http.StatusBadRequest)
+		return
+	}
+
+	cmd := exec.Command(
+		"ffmpeg",
+		"-y", 
+		"-ss", strconv.Itoa(num),
+		"-i", "/home/aloksingh/hls/storage/media/dhoom.mp4",
+		"-frames:v", "1",
+		"/tmp/frame.jpg",
+	)
+
+	output, err := cmd.CombinedOutput()
+
+	fmt.Println(string(output))
+
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	fmt.Println("Seeking to:", num)
+
+	http.ServeFile(w, r, "/tmp/frame.jpg")
+}
+
 func main() {
 
 	c := cors.New(cors.Options{
@@ -120,6 +167,8 @@ func main() {
 	})
 
 	http.HandleFunc("/upload", handler)
+	http.HandleFunc("/submit", handleSubmit)
+	http.HandleFunc("/", serveForm)
 
 	fileServer := http.FileServer(http.Dir("./storage/output"))
 
